@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -56,6 +57,9 @@ interface TroubleshootingDao {
     @Query("SELECT * FROM troubleshooting_codes WHERE id = :id")
     fun observeCodeById(id: Int): Flow<TroubleshootingCodeEntity?>
 
+    @Query("SELECT * FROM troubleshooting_codes WHERE code = :code LIMIT 1")
+    suspend fun getCodeByCode(code: String): TroubleshootingCodeEntity?
+
     @Query(
         """
         SELECT * FROM troubleshooting_codes
@@ -78,6 +82,36 @@ interface TroubleshootingDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(codes: List<TroubleshootingCodeEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrReplace(code: TroubleshootingCodeEntity)
+
+    @Query("SELECT version FROM seed_metadata WHERE `key` = :key LIMIT 1")
+    suspend fun getSeedVersion(key: String): Int?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putSeedMetadata(metadata: SeedMetadataEntity)
+
+    /**
+     * Reconciles only seed-owned fields. User-owned fields and local primary keys
+     * are copied from the existing row before replacement. Missing seed entries
+     * are inserted; local entries absent from the seed are deliberately retained.
+     */
+    @Transaction
+    suspend fun synchronizeSeed(codes: List<TroubleshootingCodeEntity>, version: Int) {
+        codes.forEach { seed ->
+            val existing = getCodeByCode(seed.code)
+            insertOrReplace(
+                seed.copy(
+                    id = existing?.id ?: 0,
+                    isBookmarked = existing?.isBookmarked ?: false,
+                    techNotes = existing?.techNotes ?: "",
+                    lastViewedAt = existing?.lastViewedAt ?: 0L
+                )
+            )
+        }
+        putSeedMetadata(SeedMetadataEntity(key = SEED_VERSION_KEY, version = version))
+    }
+
     @Query("UPDATE troubleshooting_codes SET isBookmarked = :isBookmarked WHERE id = :id")
     suspend fun updateBookmark(id: Int, isBookmarked: Boolean)
 
@@ -89,4 +123,8 @@ interface TroubleshootingDao {
 
     @Query("UPDATE troubleshooting_codes SET lastViewedAt = 0")
     suspend fun clearRecentHistory()
+
+    companion object {
+        const val SEED_VERSION_KEY = "hd785_seed"
+    }
 }

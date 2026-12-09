@@ -1,5 +1,6 @@
 package com.example.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -27,5 +28,8 @@ data class TroubleshootingCodeEntity(
     val troubleshootingSteps: String,
     val isBookmarked: Boolean = false,
     val techNotes: String = "",
-    val lastViewedAt: Long = 0L
+    val lastViewedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "''") val manualReference: String = "",
+    @ColumnInfo(defaultValue = "''") val serialApplicability: String = "",
+    @ColumnInfo(defaultValue = "''") val relatedInformation: String = ""
 )

@@ -17,8 +17,9 @@ class TroubleshootingRepository(
     suspend fun ensureSeeded() {
         seedMutex.withLock {
             withContext(Dispatchers.IO) {
-                if (dao.getCount() == 0) {
-                    dao.insertAll(Hd785SeedData.codes)
+                val currentVersion = dao.getSeedVersion(TroubleshootingDao.SEED_VERSION_KEY) ?: 0
+                if (currentVersion < CURRENT_SEED_VERSION || dao.getCount() == 0) {
+                    dao.synchronizeSeed(Hd785SeedData.codes, CURRENT_SEED_VERSION)
                 }
             }
         }
@@ -55,5 +56,9 @@ class TroubleshootingRepository(
 
     suspend fun clearRecentHistory() {
         dao.clearRecentHistory()
+    }
+
+    companion object {
+        const val CURRENT_SEED_VERSION = 1
     }
 }
