@@ -82,8 +82,44 @@ interface TroubleshootingDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(codes: List<TroubleshootingCodeEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertOrReplace(code: TroubleshootingCodeEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSeedCode(code: TroubleshootingCodeEntity)
+
+    @Query(
+        """
+        UPDATE troubleshooting_codes
+        SET actionCode = :actionCode,
+            systemCategory = :systemCategory,
+            controllerName = :controllerName,
+            severity = :severity,
+            title = :title,
+            titleId = :titleId,
+            description = :description,
+            symptoms = :symptoms,
+            probableCauses = :probableCauses,
+            troubleshootingSteps = :troubleshootingSteps,
+            manualReference = :manualReference,
+            serialApplicability = :serialApplicability,
+            relatedInformation = :relatedInformation
+        WHERE code = :code
+        """
+    )
+    suspend fun updateSeedOwnedFields(
+        code: String,
+        actionCode: String,
+        systemCategory: String,
+        controllerName: String,
+        severity: String,
+        title: String,
+        titleId: String,
+        description: String,
+        symptoms: String,
+        probableCauses: String,
+        troubleshootingSteps: String,
+        manualReference: String,
+        serialApplicability: String,
+        relatedInformation: String
+    )
 
     @Query("SELECT version FROM seed_metadata WHERE `key` = :key LIMIT 1")
     suspend fun getSeedVersion(key: String): Int?
@@ -92,22 +128,34 @@ interface TroubleshootingDao {
     suspend fun putSeedMetadata(metadata: SeedMetadataEntity)
 
     /**
-     * Reconciles only seed-owned fields. User-owned fields and local primary keys
-     * are copied from the existing row before replacement. Missing seed entries
-     * are inserted; local entries absent from the seed are deliberately retained.
+     * Reconciles seed-owned fields without replacing existing rows.
+     * User-owned fields and local primary keys are never included in the update.
+     * Missing seed entries are inserted; local entries absent from the seed are retained.
      */
     @Transaction
     suspend fun synchronizeSeed(codes: List<TroubleshootingCodeEntity>, version: Int) {
         codes.forEach { seed ->
             val existing = getCodeByCode(seed.code)
-            insertOrReplace(
-                seed.copy(
-                    id = existing?.id ?: 0,
-                    isBookmarked = existing?.isBookmarked ?: false,
-                    techNotes = existing?.techNotes ?: "",
-                    lastViewedAt = existing?.lastViewedAt ?: 0L
+            if (existing == null) {
+                insertSeedCode(seed)
+            } else {
+                updateSeedOwnedFields(
+                    code = seed.code,
+                    actionCode = seed.actionCode,
+                    systemCategory = seed.systemCategory,
+                    controllerName = seed.controllerName,
+                    severity = seed.severity,
+                    title = seed.title,
+                    titleId = seed.titleId,
+                    description = seed.description,
+                    symptoms = seed.symptoms,
+                    probableCauses = seed.probableCauses,
+                    troubleshootingSteps = seed.troubleshootingSteps,
+                    manualReference = seed.manualReference,
+                    serialApplicability = seed.serialApplicability,
+                    relatedInformation = seed.relatedInformation
                 )
-            )
+            }
         }
         putSeedMetadata(SeedMetadataEntity(key = SEED_VERSION_KEY, version = version))
     }
