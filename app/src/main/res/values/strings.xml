@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">HD785-7 Diag</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_saved">Saved</string>
+    <string name="nav_guide">Monitor Guide</string>
+    <string name="search_placeholder">Search code (CA415, DW45KA, oil, sensor)...</string>
+    <string name="clear_search">Clear search</string>
+    <string name="back">Back</string>
+    <string name="bookmark_add">Bookmark code</string>
+    <string name="bookmark_remove">Remove bookmark</string>
+    <string name="hero_title">KOMATSU HD785-7</string>
+    <string name="hero_subtitle">SAA12V140E-3 • OFFLINE DIAGNOSTIC DB</string>
+    <string name="hero_image_desc">HD785-7 Mining Dump Truck diagnostic schematic</string>
+    <string name="empty_results_title">No Matching Fault Codes</string>
+    <string name="empty_results_body">Try another error code, subsystem prefix (CA, DW, DK), or clear active filters.</string>
+    <string name="reset_filters">Reset Filters</string>
+    <string name="saved_empty_bookmarks">No Bookmarked Codes</string>
+    <string name="saved_empty_bookmarks_desc">Star active fault codes while inspecting a unit for instant access in the service bay.</string>
+    <string name="saved_empty_recent">No Recently Viewed Codes</string>
+    <string name="saved_empty_recent_desc">Fault codes you inspect will appear here for quick backtracking.</string>
+    <string name="clear_history">Clear History</string>
+    <string name="tab_bookmarked">Bookmarked</string>
+    <string name="tab_recent">Recently Viewed</string>
+    <string name="section_description">System Behavior &amp; Description</string>
+    <string name="section_symptoms">Observable Symptoms</string>
+    <string name="section_causes">Probable Causes</string>
+    <string name="section_steps">Field Troubleshooting Procedure</string>
+    <string name="section_notes">Technician Field Notes (Saved Offline)</string>
+    <string name="notes_hint">Record unit ID, measured voltage/ohms, or repair status...</string>
+    <string name="save_notes">Save Note</string>
+    <string name="notes_saved_msg">Field note saved to offline database</string>
+    <string name="copy_code">Copy Code Summary</string>
+</resources>

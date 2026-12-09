@@ -1,0 +1,6 @@
+{
+  "name": "HD785-7 Diag",
+  "description": "Offline Komatsu HD785-7 troubleshooting error code search and diagnostic reference for field technicians.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
