@@ -80,6 +80,61 @@ class SeedSynchronizationTest {
     }
 
     @Test
+    fun synchronizationRollsBackCodeChangesWhenSeedMetadataWriteFails() = runBlocking {
+        val original = sampleCode()
+        dao.insertAll(listOf(original))
+        dao.putSeedMetadata(
+            SeedMetadataEntity(
+                key = TroubleshootingDao.SEED_VERSION_KEY,
+                version = 7
+            )
+        )
+
+        // Fail at the final metadata write, after code updates/inserts have run.
+        database.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER fail_seed_metadata_insert
+            BEFORE INSERT ON seed_metadata
+            BEGIN
+                SELECT RAISE(ABORT, 'forced metadata write failure');
+            END
+            """.trimIndent()
+        )
+
+        val revisedExisting = original.copy(
+            title = "This update must roll back",
+            description = "This description must roll back"
+        )
+        val newSeed = sampleCode().copy(code = "SEED-ROLLBACK-NEW")
+
+        var failure: Exception? = null
+        try {
+            dao.synchronizeSeed(listOf(revisedExisting, newSeed), 8)
+        } catch (exception: Exception) {
+            failure = exception
+        }
+
+        assertNotEquals(
+            "Synchronization must fail when the metadata trigger aborts the write",
+            null,
+            failure
+        )
+
+        // Neither the earlier update nor the insert may survive the failed transaction.
+        val unchanged = dao.getCodeByCode(original.code)!!
+        assertEquals(original.title, unchanged.title)
+        assertEquals(original.description, unchanged.description)
+        assertEquals(null, dao.getCodeByCode("SEED-ROLLBACK-NEW"))
+
+        // The previous seed version must remain intact; version 8 must not be committed.
+        assertEquals(
+            7,
+            dao.getSeedVersion(TroubleshootingDao.SEED_VERSION_KEY)
+        )
+        assertEquals(1, dao.getCount())
+    }
+
+    @Test
     fun repeatedSynchronizationDoesNotDuplicateCodes() = runBlocking {
         val seedCode = sampleCode()
         dao.synchronizeSeed(listOf(seedCode), 1)
