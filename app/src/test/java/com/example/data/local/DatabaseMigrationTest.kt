@@ -1,9 +1,14 @@
 package com.example.data.local
 
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -13,12 +18,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 /**
- * Builds a real on-disk SQLite database using the v1 table definition,
- * inserts user-owned values, then opens it through Room v2 and executes
- * the production MIGRATION_1_2.
+ * Creates the v1 database through a test-only Room v1 definition, inserts
+ * user-owned data, closes it, and opens the same file through production Room v2.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -26,20 +29,51 @@ class DatabaseMigrationTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val databaseName = "hd785_v1_migration_test.db"
-    private var roomDatabase: Hd785Database? = null
+    private var v1Database: V1Hd785Database? = null
+    private var v2Database: Hd785Database? = null
 
     @After
     fun tearDown() {
-        roomDatabase?.close()
+        v1Database?.close()
+        v2Database?.close()
         context.deleteDatabase(databaseName)
     }
 
     @Test
-    fun migratesRealV1DatabaseAndPreservesUserData() = runBlocking {
+    fun migratesRoomV1DatabaseAndPreservesUserData() = runBlocking {
         context.deleteDatabase(databaseName)
-        createVersion1Database()
 
-        roomDatabase = Room.databaseBuilder(
+        // Create and populate a genuine Room v1 database on disk.
+        v1Database = Room.databaseBuilder(
+            context,
+            V1Hd785Database::class.java,
+            databaseName
+        ).build()
+
+        v1Database!!.troubleshootingDao().insert(
+            V1TroubleshootingCodeEntity(
+                id = 41,
+                code = "MIGRATION-001",
+                actionCode = "E01",
+                systemCategory = "ENGINE",
+                controllerName = "Engine Controller",
+                severity = "WARNING",
+                title = "Old title",
+                titleId = "Judul lama",
+                description = "Old description",
+                symptoms = "Old symptom",
+                probableCauses = "Old cause",
+                troubleshootingSteps = "Old steps",
+                isBookmarked = true,
+                techNotes = "Keep this technician note",
+                lastViewedAt = 987654321L
+            )
+        )
+        v1Database!!.close()
+        v1Database = null
+
+        // Open that exact file using the production Room v2 database and migration.
+        v2Database = Room.databaseBuilder(
             context,
             Hd785Database::class.java,
             databaseName
@@ -47,16 +81,16 @@ class DatabaseMigrationTest {
             .addMigrations(Hd785Database.MIGRATION_1_2)
             .build()
 
-        val dao = roomDatabase!!.troubleshootingDao()
+        val dao = v2Database!!.troubleshootingDao()
         val migrated = dao.getCodeByCode("MIGRATION-001")
 
-        assertNotNull("Existing v1 row must survive migration", migrated)
+        assertNotNull("Existing Room v1 row must survive migration", migrated)
         assertEquals(41, migrated!!.id)
         assertEquals(true, migrated.isBookmarked)
         assertEquals("Keep this technician note", migrated.techNotes)
         assertEquals(987654321L, migrated.lastViewedAt)
 
-        // New v2 metadata columns must exist and use the migration defaults.
+        // The v2-only columns must be added with the production migration defaults.
         assertEquals("", migrated.manualReference)
         assertEquals("", migrated.serialApplicability)
         assertEquals("", migrated.relatedInformation)
@@ -67,62 +101,46 @@ class DatabaseMigrationTest {
         )
         assertEquals(1, dao.getCount())
     }
+}
 
-    private fun createVersion1Database() {
-        val helper = object : SQLiteOpenHelper(context, databaseName, null, 1) {
-            override fun onCreate(db: SQLiteDatabase) {
-                db.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS troubleshooting_codes (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                        code TEXT NOT NULL,
-                        actionCode TEXT NOT NULL,
-                        systemCategory TEXT NOT NULL,
-                        controllerName TEXT NOT NULL,
-                        severity TEXT NOT NULL,
-                        title TEXT NOT NULL,
-                        titleId TEXT NOT NULL,
-                        description TEXT NOT NULL,
-                        symptoms TEXT NOT NULL,
-                        probableCauses TEXT NOT NULL,
-                        troubleshootingSteps TEXT NOT NULL,
-                        isBookmarked INTEGER NOT NULL,
-                        techNotes TEXT NOT NULL,
-                        lastViewedAt INTEGER NOT NULL
-                    )
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    "CREATE UNIQUE INDEX IF NOT EXISTS index_troubleshooting_codes_code ON troubleshooting_codes(code)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS index_troubleshooting_codes_systemCategory ON troubleshooting_codes(systemCategory)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS index_troubleshooting_codes_severity ON troubleshooting_codes(severity)"
-                )
-                db.execSQL(
-                    """
-                    INSERT INTO troubleshooting_codes (
-                        id, code, actionCode, systemCategory, controllerName,
-                        severity, title, titleId, description, symptoms,
-                        probableCauses, troubleshootingSteps, isBookmarked,
-                        techNotes, lastViewedAt
-                    ) VALUES (
-                        41, 'MIGRATION-001', 'E01', 'ENGINE', 'Engine Controller',
-                        'WARNING', 'Old title', 'Judul lama', 'Old description',
-                        'Old symptom', 'Old cause', 'Old steps', 1,
-                        'Keep this technician note', 987654321
-                    )
-                    """.trimIndent()
-                )
-            }
+/** Test-only schema matching the application's historical Room database v1. */
+@Entity(
+    tableName = "troubleshooting_codes",
+    indices = [
+        Index(value = ["code"], unique = true),
+        Index(value = ["systemCategory"]),
+        Index(value = ["severity"])
+    ]
+)
+data class V1TroubleshootingCodeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val code: String,
+    val actionCode: String,
+    val systemCategory: String,
+    val controllerName: String,
+    val severity: String,
+    val title: String,
+    val titleId: String,
+    val description: String,
+    val symptoms: String,
+    val probableCauses: String,
+    val troubleshootingSteps: String,
+    val isBookmarked: Boolean = false,
+    val techNotes: String = "",
+    val lastViewedAt: Long = 0L
+)
 
-            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-                error("Test fixture must start at v1; unexpected upgrade $oldVersion->$newVersion")
-            }
-        }
-        helper.writableDatabase
-        helper.close()
-    }
+@Dao
+interface V1TroubleshootingDao {
+    @Insert
+    suspend fun insert(code: V1TroubleshootingCodeEntity)
+}
+
+@Database(
+    entities = [V1TroubleshootingCodeEntity::class],
+    version = 1,
+    exportSchema = false
+)
+abstract class V1Hd785Database : RoomDatabase() {
+    abstract fun troubleshootingDao(): V1TroubleshootingDao
 }
