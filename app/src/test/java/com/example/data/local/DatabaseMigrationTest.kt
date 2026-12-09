@@ -12,6 +12,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
 /**
@@ -20,6 +21,7 @@ import java.io.File
  * the production MIGRATION_1_2.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class DatabaseMigrationTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
