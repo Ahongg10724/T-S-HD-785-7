@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+  />
+  <meta name="theme-color" content="#F5A623" />
+  <meta name="description" content="Offline Komatsu HD785-7 troubleshooting error code search and field diagnostic reference." />
+  <title>HD785-7 Diag — Offline PWA</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-block">
+        <h1 class="brand-title">KOMATSU HD785-7</h1>
+        <p class="brand-subtitle" id="offline-status-badge">SAA12V140E-3 • OFFLINE PWA</p>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Toggle workshop dark or daylight mode">
+          Theme
+        </button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <!-- SEARCH VIEW -->
+      <section id="view-search" class="view-panel active" aria-label="Fault Code Search">
+        <div class="search-controls">
+          <div class="search-input-wrap">
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              maxlength="80"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="Search code (CA415, DW45KA, oil, retarder)..."
+              aria-label="Search troubleshooting error code"
+            />
+            <button type="button" id="clear-search-btn" class="clear-btn hidden" aria-label="Clear search">Clear</button>
+          </div>
+
+          <div class="chip-row" id="prefix-chips" aria-label="Quick code prefixes"></div>
+          <div class="chip-row" id="category-chips" aria-label="Filter by system category"></div>
+          <div class="chip-row" id="severity-chips" aria-label="Filter by severity"></div>
+        </div>
+
+        <div class="results-meta">
+          <span id="results-count" class="mono-label">0 FAULT CODES MATCHED</span>
+          <button type="button" id="reset-filters-btn" class="text-btn hidden">Reset Filters</button>
+        </div>
+
+        <div id="code-list" class="code-list" role="list"></div>
+      </section>
+
+      <!-- DETAIL PANE -->
+      <section id="view-detail" class="view-panel detail-pane" aria-label="Fault Code Details">
+        <div class="detail-toolbar">
+          <button type="button" id="detail-back-btn" class="secondary-btn">Back</button>
+          <div class="detail-toolbar-actions">
+            <button type="button" id="detail-copy-btn" class="secondary-btn">Copy Summary</button>
+            <button type="button" id="detail-bookmark-btn" class="primary-btn">Bookmark</button>
+          </div>
+        </div>
+        <div id="detail-content" class="detail-content">
+          <p class="empty-hint">Select a troubleshooting code to inspect symptoms, causes, and field steps.</p>
+        </div>
+      </section>
+
+      <!-- SAVED & BACKUP VIEW -->
+      <section id="view-saved" class="view-panel" aria-label="Saved, History, and Data Backup">
+        <div class="saved-header">
+          <div>
+            <h2>Saved &amp; Field History</h2>
+            <p class="muted-text">User data is stored separately from seed content in IndexedDB.</p>
+          </div>
+        </div>
+
+        <div class="backup-card" aria-label="Backup and Restore">
+          <div class="backup-info">
+            <h3>Offline Backup &amp; Restore</h3>
+            <p class="muted-text">
+              Browser storage is not a permanent backup (clearing site data or browser eviction can erase notes). Export JSON regularly to keep your bookmarks and notes safe.
+            </p>
+          </div>
+          <div class="backup-actions">
+            <button type="button" id="export-backup-btn" class="primary-btn">Export Backup (JSON)</button>
+            <button type="button" id="import-backup-btn" class="secondary-btn">Import Backup (Merge)</button>
+            <input type="file" id="import-file-input" class="hidden" accept=".json,application/json" />
+            <button type="button" id="clear-history-btn" class="secondary-btn">Clear History</button>
+            <button type="button" id="wipe-local-data-btn" class="danger-outline-btn">Wipe All Local Data</button>
+          </div>
+          <div id="wipe-confirm-bar" class="confirm-bar hidden">
+            <span class="confirm-text">Delete all bookmarks, notes, and history on this device? Export first if needed.</span>
+            <div class="confirm-buttons">
+              <button type="button" id="wipe-cancel-btn" class="secondary-btn">Cancel</button>
+              <button type="button" id="wipe-confirm-btn" class="danger-btn">Confirm Wipe</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-switch">
+          <button type="button" id="tab-bookmarks-btn" class="tab-btn active">Bookmarked (0)</button>
+          <button type="button" id="tab-recent-btn" class="tab-btn">Recently Viewed (0)</button>
+        </div>
+        <div id="saved-list" class="code-list" role="list"></div>
+      </section>
+
+      <!-- MONITOR GUIDE VIEW -->
+      <section id="view-guide" class="view-panel" aria-label="Machine Monitor Service Guide">
+        <div class="guide-section">
+          <h2>Action Code Severity Matrix (E01 – E04)</h2>
+          <div id="guide-action-list" class="guide-stack"></div>
+        </div>
+        <div class="guide-section">
+          <h2>Accessing HD785-7 Monitor Service Mode</h2>
+          <ol id="guide-service-steps" class="step-list"></ol>
+        </div>
+        <div class="guide-section">
+          <h2>Error Code Prefix Decoder</h2>
+          <div id="guide-prefix-list" class="guide-stack"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <button type="button" class="nav-item active" data-nav="search">Search</button>
+      <button type="button" class="nav-item" data-nav="saved">Saved &amp; Backup</button>
+      <button type="button" class="nav-item" data-nav="guide">Monitor Guide</button>
+    </nav>
+  </div>
+
+  <div id="toast-banner" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
